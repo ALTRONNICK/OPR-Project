@@ -1,0 +1,35 @@
+ПУБЛИКАЦИЯ САЙТА: RENDER + RENDER POSTGRESQL
+============================================
+
+ПОДРОБНОЕ РУКОВОДСТВО: DEPLOY_RENDER_POSTGRES_RU.md
+
+КРАТКИЙ ПЛАН:
+1. Создать приватный GitHub-репозиторий.
+2. Распаковать проект и отправить его в репозиторий командами git.
+3. На Render выбрать New -> Blueprint.
+4. Подключить репозиторий и нажать Apply.
+5. Render создаст бесплатные Web Service и PostgreSQL в регионе Frankfurt.
+6. Render автоматически свяжет их внутренним DATABASE_URL.
+7. Дождаться сборки и открыть выданный HTTPS-адрес *.onrender.com.
+8. Проверить /health/, регистрацию, вход, личные расчёты, оба алгоритма и 3D-графики.
+
+В ZIP УЖЕ ЕСТЬ:
+- render.yaml — описание Django Web Service и PostgreSQL;
+- build.sh — установка зависимостей, collectstatic и migrate;
+- Gunicorn — WSGI-сервер;
+- WhiteNoise — раздача CSS/JS;
+- dj-database-url и Psycopg 3 — подключение PostgreSQL;
+- настройки HTTPS, secure cookies, ALLOWED_HOSTS и CSRF;
+- /health/ — проверка доступности приложения и БД.
+
+ВАЖНО О БЕСПЛАТНОМ ТАРИФЕ:
+- Free Postgres Render действует 30 дней, хранит до 1 ГБ и не предоставляет автоматические backups.
+- Free Web Service засыпает после 15 минут бездействия; пробуждение занимает примерно минуту.
+- Перед окончанием срока сделайте резервный экспорт базы. Полные ограничения перечислены в DEPLOY_RENDER_POSTGRES_RU.md.
+
+ЛОКАЛЬНЫЙ РЕЖИМ СОХРАНЁН:
+Без DATABASE_URL проект использует SQLite db.sqlite3 и запускается через:
+  python manage.py runserver
+
+НЕ ПУБЛИКУЙТЕ DATABASE_URL И DJANGO_SECRET_KEY. Не добавляйте db.sqlite3,
+.env и экспортированные пользовательские данные в GitHub.

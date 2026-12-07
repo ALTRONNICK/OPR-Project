@@ -1,0 +1,17 @@
+<div class="simplex-table-block">
+    {% if caption %}<div class="simplex-table-caption">{{ caption }}</div>{% endif %}
+    <div class="table-wrap simplex-table-wrap">
+        <table class="simplex-table">
+            <thead><tr><th>Базис</th>{% for column in tableau.columns %}<th>{{ column }}</th>{% endfor %}<th>b</th></tr></thead>
+            <tbody>
+            {% for row in tableau.rows %}
+            <tr class="{% if row.is_objective %}objective-row{% endif %}">
+                <th>{{ row.basis }}</th>
+                {% for value in row.values %}<td class="{% if value < 0 %}negative-value{% endif %}">{{ value|floatformat:3 }}</td>{% endfor %}
+                <td class="rhs-value">{{ row.rhs|floatformat:3 }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

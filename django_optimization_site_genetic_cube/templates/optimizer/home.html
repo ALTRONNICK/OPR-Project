@@ -1,0 +1,95 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Рабочее пространство — ОПР</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="dashboard-page">
+<header class="topbar app-topbar">
+    <div class="container topbar-inner">
+        <a class="brand-home" href="{% url 'home' %}">
+            <span class="brand-symbol">О</span>
+            <span><span class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</span><span class="brand">Планирование разработки</span></span>
+        </a>
+        <div class="topbar-right user-topbar">
+            <span class="user-greeting"><span class="user-avatar">{{ request.user.username|slice:':1'|upper }}</span><span>{{ request.user.username }}</span></span>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" type="submit">Выйти</button></form>
+        </div>
+    </div>
+</header>
+<main class="container dashboard-main">
+    {% if messages %}<div class="messages-stack">{% for message in messages %}<div class="message-line message-{{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    <section class="dashboard-welcome">
+        <div>
+            <span class="section-kicker">ЛИЧНОЕ РАБОЧЕЕ ПРОСТРАНСТВО</span>
+            <h1>Здравствуйте, {{ request.user.username }}!</h1>
+            <p>Создайте расчёт, укажите доступные ресурсы и условия, а система подберёт наиболее выгодный набор проектов.</p>
+        </div>
+        <div class="welcome-mark"><span>ОПР</span><strong>6</strong><small>проектов для выбора</small></div>
+    </section>
+
+    <section class="dashboard-summary-grid" aria-label="Сводка по расчётам">
+        <div class="dashboard-summary-card"><span class="summary-icon">▦</span><div><strong>{{ total_count }}</strong><span>Всего расчётов</span></div></div>
+        <div class="dashboard-summary-card"><span class="summary-icon summary-icon-green">✓</span><div><strong>{{ solved_count }}</strong><span>Успешно рассчитано</span></div></div>
+        <div class="dashboard-summary-card"><span class="summary-icon summary-icon-blue">↻</span><div><strong>{{ draft_count }}</strong><span>Черновики и настройки</span></div></div>
+    </section>
+
+    <section class="dashboard-section">
+        <div class="dashboard-section-heading">
+            <div><span class="section-kicker">НОВАЯ РАБОЧАЯ ЗАДАЧА</span><h2>Какой расчёт выполнить?</h2><p>Выберите способ расчёта. Исходные значения варианта №21 уже будут заполнены.</p></div>
+        </div>
+        <div class="dashboard-method-grid">
+            <form class="dashboard-method-card dashboard-method-exact" method="post" action="{% url 'calculation_create' 'exact' %}">
+                {% csrf_token %}
+                <div class="dashboard-method-icon">Σ</div>
+                <div class="dashboard-method-tag">ТОЧНЫЙ РЕЗУЛЬТАТ</div>
+                <h3>Симплекс-метод</h3>
+                <p>Подходит, когда необходимо получить гарантированно оптимальный план и посмотреть подробный ход математического решения.</p>
+                <ul><li>Оптимальный набор проектов</li><li>Пошаговые симплекс-таблицы</li><li>Проверка выбранных ограничений</li></ul>
+                <button class="dashboard-method-action" type="submit">Создать точный расчёт <span>→</span></button>
+            </form>
+            <form class="dashboard-method-card dashboard-method-genetic" method="post" action="{% url 'calculation_create' 'genetic' %}">
+                {% csrf_token %}
+                <div class="dashboard-method-icon genetic-icon">🧬</div>
+                <div class="dashboard-method-tag">ПОИСК ХОРОШЕГО ПЛАНА</div>
+                <h3>Генетический алгоритм</h3>
+                <p>Подходит для изучения процесса поиска: наблюдайте за поколениями, хромосомами и перемещением популяции в пространстве решений.</p>
+                <ul><li>График сходимости и таблица поколений</li><li>Интерактивный куб 4 × 4 × 4</li><li>Сравнение состояния популяции и улучшений</li></ul>
+                <button class="dashboard-method-action" type="submit">Создать приближённый расчёт <span>→</span></button>
+            </form>
+        </div>
+    </section>
+
+    <section class="dashboard-section saved-calculations-section">
+        <div class="dashboard-section-heading saved-heading">
+            <div><span class="section-kicker">ВАША ИСТОРИЯ</span><h2>Мои расчёты</h2><p>Здесь хранятся созданные вами задачи. Другие пользователи не имеют к ним доступа.</p></div>
+            <span class="saved-count">{{ total_count }} записей</span>
+        </div>
+        {% if calculations %}
+        <div class="calculation-list">
+            {% for calculation in calculations %}
+            <article class="calculation-list-card">
+                <div class="calculation-method-icon {% if calculation.method == 'genetic' %}list-genetic-icon{% endif %}">{% if calculation.method == 'exact' %}Σ{% else %}🧬{% endif %}</div>
+                <div class="calculation-list-main">
+                    <a class="calculation-title-link" href="{% url 'calculation_page' calculation.pk %}">{{ calculation.title }}</a>
+                    <div class="calculation-meta"><span>{% if calculation.method == 'exact' %}Симплекс-метод{% else %}Генетический алгоритм{% endif %}</span><span>Изменён: {{ calculation.updated_at|date:'d.m.Y H:i' }}</span></div>
+                </div>
+                <span class="calculation-status {% if calculation.status == 'solved' %}status-done{% else %}status-draft{% endif %}">{% if calculation.status == 'solved' %}Рассчитан{% else %}Черновик{% endif %}</span>
+                <a class="calculation-open-link" href="{% url 'calculation_page' calculation.pk %}" aria-label="Открыть расчёт">Открыть <span>↗</span></a>
+                <form method="post" action="{% url 'calculation_delete' calculation.pk %}" class="calculation-delete-form" onsubmit="return confirm('Удалить расчёт «{{ calculation.title|escapejs }}»? Это действие нельзя отменить.');">
+                    {% csrf_token %}<button type="submit" class="calculation-delete-button" title="Удалить расчёт" aria-label="Удалить расчёт">×</button>
+                </form>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="dashboard-empty-state"><div class="empty-folder-icon">▱</div><h3>Пока нет сохранённых расчётов</h3><p>Создайте первую задачу с помощью одной из карточек выше. Все ваши данные и результаты будут сохранены в личном пространстве.</p></div>
+        {% endif %}
+    </section>
+    <footer class="dashboard-footer"><span>Система планирования разработки · ОПР</span><span>Ваши расчёты доступны только после входа в вашу учётную запись.</span></footer>
+</main>
+</body>
+</html>

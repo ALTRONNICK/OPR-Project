@@ -1,0 +1,19 @@
+{% load static %}
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Вход — ОПР</title><link rel="stylesheet" href="{% static 'css/style.css' %}"></head>
+<body class="auth-page">
+<main class="auth-layout">
+    <section class="auth-brand-panel"><a class="auth-brand" href="{% url 'login' %}"><span class="brand-symbol">О</span><span><small>РАБОЧАЯ СИСТЕМА</small><strong>Планирование разработки</strong></span></a><div class="auth-hero-copy"><span class="section-kicker">ОПТИМИЗАЦИЯ РЕСУРСОВ</span><h1>Выбирайте проекты<br>на основе расчёта.</h1><p>Система поможет сравнить варианты разработки, учесть бюджет и загрузку специалистов и сохранить результаты вашей работы.</p><div class="auth-feature-row"><span>6 проектов</span><span>2 метода расчёта</span><span>Личные расчёты</span></div></div><div class="auth-brand-foot">Локальная система поддержки принятия решений · ОПР</div></section>
+    <section class="auth-form-panel"><div class="auth-form-card">
+        <span class="section-kicker">ДОБРО ПОЖАЛОВАТЬ</span><h2>Вход в систему</h2><p class="auth-form-intro">Введите имя пользователя и пароль, чтобы открыть своё рабочее пространство.</p>
+        {% if messages %}{% for message in messages %}<div class="message-line message-{{ message.tags }}">{{ message }}</div>{% endfor %}{% endif %}
+        <form method="post" class="auth-form">{% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <label class="auth-field"><span>Имя пользователя</span>{{ form.username }}{% if form.username.errors %}<small class="field-error">{{ form.username.errors|striptags }}</small>{% endif %}</label>
+            <label class="auth-field"><span>Пароль</span>{{ form.password }}{% if form.password.errors %}<small class="field-error">{{ form.password.errors|striptags }}</small>{% endif %}</label>
+            <button class="auth-submit" type="submit">Войти <span>→</span></button>
+        </form>
+        <div class="auth-switch">Впервые в системе? <a href="{% url 'register' %}">Создать учётную запись</a></div>
+    </div></section>
+</main>
+</body></html>

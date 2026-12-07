@@ -1,0 +1,415 @@
+{% load static opr_tags %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>{{ method_title }} — ОПР</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="app-page" data-method="{{ method }}">
+<header class="topbar app-topbar">
+    <div class="container topbar-inner">
+        <a class="brand-home" href="{% url 'home' %}" aria-label="На главную">
+            <span class="brand-symbol">О</span>
+            <span><span class="eyebrow">КУРСОВОЙ ПРОЕКТ · ОПР</span><span class="brand">Оптимизация приложений</span></span>
+        </a>
+        <div class="topbar-right user-topbar">
+            <span class="header-badge">Вариант №21</span>
+            <a class="back-link" href="{% url 'home' %}">Мои расчёты <span aria-hidden="true">↗</span></a>
+            <span class="user-greeting"><span class="user-avatar">{{ request.user.username|slice:':1'|upper }}</span><span>{{ request.user.username }}</span></span>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" type="submit">Выйти</button></form>
+        </div>
+    </div>
+</header>
+
+<main class="container page-main redesigned-main">
+    {% if messages %}<div class="messages-stack">{% for message in messages %}<div class="message-line message-{{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    <section class="page-intro redesigned-intro">
+        <div class="intro-copy">
+            <div class="breadcrumb"><a href="{% url 'home' %}">Мои расчёты</a><span>/</span><span>{{ method_short }}</span></div>
+            <span class="pill {% if method == 'genetic' %}pill-warm{% endif %}">{% if method == 'exact' %}ТОЧНЫЙ РАСЧЁТ{% else %}ЭВОЛЮЦИОННЫЙ ПОИСК{% endif %}</span>
+            <h1>{{ method_title }}</h1>
+            <div class="current-calculation-name"><span>Текущая задача</span><strong>{{ calculation.title }}</strong></div>
+            {% if method == 'exact' %}
+            <p>Настройте исходные данные и ограничения. После запуска появится развёрнутый протокол симплекс-метода в составе ветвей и границ — с таблицами и решениями на каждом узле.</p>
+            {% else %}
+            <p>Настройте популяцию и генетические операторы. После запуска можно изучать все 64 решения в кубе 4×4×4 для любого поколения или просматривать траекторию строгих улучшений.</p>
+            {% endif %}
+        </div>
+        <div class="intro-side">
+            <div class="intro-side-icon">{% if method == 'exact' %}Σ{% else %}🧬{% endif %}</div>
+            <div><strong>{% if method == 'exact' %}Гарантированный оптимум{% else %}Поиск лучшего плана{% endif %}</strong><span>{% if method == 'exact' %}Линейные релаксации + ветвление{% else %}Бинарное кодирование · элитизм{% endif %}</span></div>
+            {% if result and result.best %}<div class="intro-result"><span>Лучший F</span><strong>{{ result.best.profit|floatformat:2 }}</strong></div>{% endif %}
+        </div>
+    </section>
+
+    <form id="optimization-form" method="post" action="{% url 'calculation_page' calculation.pk %}" class="setup-form" data-method="{{ method }}" data-autosave-url="{% url 'calculation_autosave' calculation.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="client_revision" id="clientRevision" value="{{ calculation.autosave_revision }}">
+        <section class="workspace-panel calculation-title-panel">
+            <label class="calculation-title-field"><span>Название расчёта</span><input type="text" name="title" maxlength="160" value="{{ calculation.title }}" placeholder="Например, план разработки на квартал"></label>
+            <div class="autosave-state" id="autosaveState"><span class="autosave-dot"></span><span id="autosaveText">Изменения сохраняются автоматически</span></div>
+        </section>
+        <div class="unsaved-notice" id="unsavedNotice" hidden>Параметры изменены. Сохраняем изменения в вашем расчёте…</div>
+        <div class="workbench-layout">
+            <div class="workbench-main">
+                <section class="workspace-panel product-panel">
+                    <div class="workspace-heading">
+                        <div class="step-marker">01</div>
+                        <div class="workspace-heading-copy"><h2>Исходные данные</h2><p>Изменяйте параметры шести приложений перед запуском расчёта.</p></div>
+                        <span class="section-meta">6 переменных · бинарный выбор</span>
+                    </div>
+                    <div class="product-intro-note">
+                        <span class="product-intro-icon" aria-hidden="true">i</span>
+                        <p><strong>П1–П6</strong> — условные обозначения приложений из исходной задачи. Для удобства можно указать собственное название: оно появится в результатах, но не изменит математические переменные <strong>x1–x6</strong>.</p>
+                    </div>
+                    <div class="product-grid">
+                    {% for p in state.products %}
+                        <article class="product-editor">
+                            <div class="product-editor-heading">
+                                <div class="product-code-group">
+                                    <span class="product-number">П{{ forloop.counter }}</span>
+                                    <span class="product-variable">x{{ forloop.counter }}</span>
+                                </div>
+                                <label class="product-name-field">
+                                    <span class="product-name-label">Название приложения
+                                        <details class="field-help">
+                                            <summary aria-label="Подсказка о названии приложения {{ forloop.counter }}">i</summary>
+                                            <span class="field-help-popover">Понятное название для отображения в результатах. Например, «Система складского учёта». Математическая переменная x{{ forloop.counter }} останется неизменной.</span>
+                                        </details>
+                                    </span>
+                                    <input class="product-name-input" name="name_{{ forloop.counter0 }}" value="{{ p.name }}" maxlength="80" placeholder="Например, Система складского учёта" aria-label="Название приложения П{{ forloop.counter }}">
+                                </label>
+                            </div>
+                            <div class="product-input-grid">
+                                <label class="mini-field">
+                                    <span class="mini-field-label">Затраты
+                                        <details class="field-help"><summary aria-label="Что означает поле затрат?">i</summary><span class="field-help-popover">Сумма денежных средств, необходимая для разработки приложения. Значение указывается в тысячах денежных единиц.</span></details>
+                                    </span>
+                                    <span class="mini-input-wrap"><input name="cost_{{ forloop.counter0 }}" type="number" min="0" step="0.01" value="{{ p.cost }}"><span class="mini-unit">тыс. ед.</span></span>
+                                </label>
+                                <label class="mini-field">
+                                    <span class="mini-field-label">Программисты
+                                        <details class="field-help"><summary aria-label="Что означает поле программистов?">i</summary><span class="field-help-popover">Количество специалистов, необходимое для разработки приложения. Указывается в людях.</span></details>
+                                    </span>
+                                    <span class="mini-input-wrap"><input name="staff_{{ forloop.counter0 }}" type="number" min="0" step="0.01" value="{{ p.staff }}"><span class="mini-unit">чел.</span></span>
+                                </label>
+                                <label class="mini-field mini-field-profit">
+                                    <span class="mini-field-label">Чистая прибыль
+                                        <details class="field-help"><summary aria-label="Что означает поле чистой прибыли?">i</summary><span class="field-help-popover">Ожидаемая чистая прибыль от разработки и реализации приложения. Значение указывается в тысячах денежных единиц.</span></details>
+                                    </span>
+                                    <span class="mini-input-wrap"><input name="profit_{{ forloop.counter0 }}" type="number" step="0.01" value="{{ p.profit }}"><span class="mini-unit">тыс. ед.</span></span>
+                                </label>
+                            </div>
+                            <div class="product-binary-note"><span class="binary-dot"></span> x{{ forloop.counter }} ∈ {0, 1} · 1 — включить приложение в план</div>
+                        </article>
+                    {% endfor %}
+                    </div>
+                </section>
+
+                <section class="workspace-panel constraints-panel">
+                    <div class="workspace-heading">
+                        <div class="step-marker">02</div>
+                        <div class="workspace-heading-copy"><h2>Ограничения модели</h2><p>Выберите независимые условия для текущего расчёта.</p></div>
+                        <span class="section-meta">Любая комбинация</span>
+                    </div>
+                    <div class="constraint-grid redesigned-constraint-grid">
+                    {% for number, label in constraints.items %}
+                        <label class="constraint-option">
+                            <input type="checkbox" name="constraints" value="{{ number }}" {% if number in state.constraints %}checked{% endif %}>
+                            <span class="constraint-number">{{ number }}</span>
+                            <span class="constraint-copy"><strong>{{ label }}</strong>
+                            {% if number == 1 %}<small>Бюджет и лимит программистов.</small>
+                            {% elif number == 2 %}<small>x₄ = x₅: приложения выбираются только парой.</small>
+                            {% elif number == 3 %}<small>x₁ ≤ x₂: П1 требует включения П2.</small>
+                            {% elif number == 4 %}<small>x₃ + x₆ ≤ 1: одновременно выбрать нельзя.</small>
+                            {% else %}<small>Сумма выбранных бинарных переменных ≤ 3.</small>{% endif %}
+                            </span>
+                            <span class="constraint-check">✓</span>
+                        </label>
+                    {% endfor %}
+                    </div>
+                    <div class="constraint-footnote"><span class="info-mark">i</span><span>Условия включаются независимо. Ограничение №1 включает бюджет и число программистов; бинарность xᵢ ∈ {0,1} действует всегда.</span></div>
+                </section>
+            </div>
+
+            <aside class="workbench-sidebar">
+                <section class="workspace-panel run-settings-panel">
+                    <div class="sidebar-heading"><span class="sidebar-kicker">НАСТРОЙКИ ЗАДАЧИ</span><h2>Пределы ресурсов</h2></div>
+                    <label class="setting-field"><span>Максимальный бюджет</span><div class="setting-input-wrap"><input name="budget" type="number" min="0" step="0.01" value="{{ state.budget }}"><span>ед.</span></div></label>
+                    <label class="setting-field"><span>Максимум программистов</span><div class="setting-input-wrap"><input name="staff_limit" type="number" min="0" step="0.01" value="{{ state.staff }}"><span>чел.</span></div></label>
+                    {% if method == 'genetic' %}
+                    <div class="sidebar-divider"></div>
+                    <div class="sidebar-heading"><span class="sidebar-kicker">ПАРАМЕТРЫ ЭВОЛЮЦИИ</span><h2>Генетические операторы</h2></div>
+                    <label class="setting-field"><span>Размер популяции</span><div class="setting-input-wrap"><input name="population_size" type="number" min="4" max="200" step="1" value="{{ state.population_size }}"><span>особей</span></div></label>
+                    <label class="setting-field"><span>Число поколений</span><div class="setting-input-wrap"><input name="generations" type="number" min="1" max="500" step="1" value="{{ state.generations }}"><span>поколений</span></div></label>
+                    <div class="setting-duo">
+                        <label class="setting-field"><span>Вероятность скрещивания</span><input name="crossover_rate" type="number" min="0" max="1" step="0.01" value="{{ state.crossover_rate }}"></label>
+                        <label class="setting-field"><span>Вероятность мутации</span><input name="mutation_rate" type="number" min="0" max="1" step="0.01" value="{{ state.mutation_rate }}"></label>
+                    </div>
+                    <label class="setting-field"><span>Число элитных особей</span><div class="setting-input-wrap"><input name="elite_count" type="number" min="1" max="199" step="1" value="{{ state.elite_count }}"><span>элит</span></div></label>
+                    <p class="setting-help">Вероятности задаются от 0 до 1. Элитные особи переходят в новое поколение без изменений.</p>
+                    {% else %}
+                    <div class="sidebar-divider"></div>
+                    <div class="algorithm-note"><span class="algorithm-note-icon">Σ</span><div><strong>Симплекс + ветви и границы</strong><p>Симплекс-метод решает релаксацию; ветвление обеспечивает точный бинарный план.</p></div></div>
+                    {% endif %}
+                    <div class="run-actions">
+                        <button class="run-button" type="submit" name="action" value="solve"><span>Выполнить расчёт</span><span aria-hidden="true">→</span></button>
+                        <button class="save-draft-button" type="submit" name="action" value="save">Сохранить без расчёта</button>
+                        <button class="reset-button" type="submit" name="action" value="reset" formnovalidate>Восстановить вариант №21</button>
+                    </div>
+                    <div class="autofill-note"><span>✓</span> Изменения автоматически сохраняются в вашем личном расчёте. При запуске результат также будет сохранён.</div>
+                </section>
+                <div class="sidebar-tip"><span class="sidebar-tip-icon">✦</span><div><strong>{% if method == 'exact' %}Ожидаемый результат{% else %}Что будет показано{% endif %}</strong><p>{% if method == 'exact' %}Симплекс-таблицы, ведущие элементы, операции над строками и решения по каждому узлу ветвления.{% else %}Два режима 3D-куба: состояние популяции по поколениям и траектория строгих улучшений, таблица хода эволюции и схема генетических операторов.{% endif %}</p></div></div>
+            </aside>
+        </div>
+    </form>
+
+    <div class="result-stale-notice" id="resultStaleNotice" hidden>Исходные данные изменены. Предыдущий результат больше не соответствует текущим параметрам. Выполните расчёт повторно, чтобы получить актуальный результат.</div>
+    {% if calculation_error %}
+    <section class="calculation-error" role="alert">
+        <div class="calculation-error-icon">!</div>
+        <div><h2>Не удалось завершить расчёт</h2><p>{{ calculation_error }}</p><p>Введённые параметры сохранены. Попробуйте изменить набор ограничений или восстановить исходные данные варианта №21.</p></div>
+    </section>
+    {% elif result %}
+    {% if method == 'exact' %}
+    <section class="result-layout result-layout-exact redesigned-exact-summary">
+        <div class="card summary-card">
+            <div class="section-head compact"><div><span class="section-kicker">03 · РЕЗУЛЬТАТ</span><h2>Итог точного расчёта</h2></div>{% if result.best %}<span class="result-tag">Оптимум найден</span>{% endif %}</div>
+            {% if result.best %}
+            <div class="best-plan"><span class="muted">Оптимальный бинарный план</span><div class="plan-chips">{% for x in result.best.x %}<span class="plan-chip {% if x %}active{% endif %}">x{{ forloop.counter }}={{ x }}</span>{% endfor %}</div>
+                <div class="best-values"><div><span>Приложения</span><strong>{{ result.best.products|join:', ' }}</strong></div><div><span>Затраты</span><strong>{{ result.best.cost|floatformat:2 }}</strong></div><div><span>Программисты</span><strong>{{ result.best.staff|floatformat:2 }}</strong></div><div><span>Прибыль F</span><strong>{{ result.best.profit|floatformat:2 }}</strong></div></div>
+            </div>
+            {% else %}<div class="empty-state">Допустимых решений не найдено для выбранного набора ограничений.</div>{% endif %}
+            <div class="method-stats"><span>Узлов ветвления <b>{{ result.checked }}</b></span><span>Допустимых бинарных планов <b>{{ result.feasible_count }}</b></span></div>
+            <div class="selected-constraints-summary"><strong>Применённые ограничения:</strong> {% if selected_constraint_labels %}{{ selected_constraint_labels|join:'; ' }}{% else %}дополнительные условия не выбраны{% endif %}</div>
+        </div>
+    </section>
+    <section class="card model-card">
+        <div class="section-head">
+            <div><span class="section-kicker">03 · МАТЕМАТИЧЕСКАЯ МОДЕЛЬ</span><h2>Постановка задачи перед симплекс-расчётом</h2></div>
+        </div>
+        <div class="model-equation">
+            <span class="model-label">Целевая функция</span>
+            <div class="formula-line">F = {% for p in state.products %}{% if not forloop.first %} + {% endif %}{{ p.profit|floatformat:"-2" }}x{{ forloop.counter }}{% endfor %} → max</div>
+        </div>
+        <div class="model-constraints">
+            <span class="model-label">Выбранные ограничения</span>
+            {% if 1 in state.constraints %}
+            <div class="formula-line">{% for p in state.products %}{% if not forloop.first %} + {% endif %}{{ p.cost|floatformat:"-2" }}x{{ forloop.counter }}{% endfor %} ≤ {{ state.budget|floatformat:"-2" }} <span class="formula-caption">(бюджет)</span></div>
+            <div class="formula-line">{% for p in state.products %}{% if not forloop.first %} + {% endif %}{{ p.staff|floatformat:"-2" }}x{{ forloop.counter }}{% endfor %} ≤ {{ state.staff|floatformat:"-2" }} <span class="formula-caption">(программисты)</span></div>
+            {% endif %}
+            {% if 2 in state.constraints %}<div class="formula-line">x₄ = x₅ <span class="formula-caption">(П4 и П5 разрабатываются совместно)</span></div>{% endif %}
+            {% if 3 in state.constraints %}<div class="formula-line">x₁ ≤ x₂ <span class="formula-caption">(П1 требует П2)</span></div>{% endif %}
+            {% if 4 in state.constraints %}<div class="formula-line">x₃ + x₆ ≤ 1 <span class="formula-caption">(П3 и П6 взаимоисключающие)</span></div>{% endif %}
+            {% if 5 in state.constraints %}<div class="formula-line">x₁ + x₂ + x₃ + x₄ + x₅ + x₆ ≤ 3 <span class="formula-caption">(не более трёх приложений)</span></div>{% endif %}
+            {% if not state.constraints %}<div class="formula-line">Дополнительные условия не выбраны.</div>{% endif %}
+            <div class="formula-line binary-line">0 ≤ xᵢ ≤ 1, xᵢ ∈ {0, 1}; i = 1,…,6</div>
+        </div>
+        <p class="model-footnote">Сначала симплекс-метод решает непрерывную линейную релаксацию. Если какая-либо переменная получается дробной, метод ветвей и границ создаёт подзадачи с фиксированным значением этой переменной. Так находится точное бинарное решение.</p>
+    </section>
+
+    <section class="stepwise-section">
+        <div class="stepwise-heading">
+            <div>
+                <span class="section-kicker">04 · ХОД РЕШЕНИЯ</span>
+                <h2>Пошаговый протокол симплекс-метода</h2>
+                <p>Каждый узел содержит фазы симплекс-метода, отношения b/a, разрешающие элементы, операции над строками и итоговое решение о ветвлении. Подробные таблицы строятся при открытии узла, чтобы сочетания ограничений не перегружали страницу.</p>
+            </div>
+            <div class="stepwise-toolbar">
+                <div class="step-count"><strong>{{ result.trace|length }}</strong><span>узлов дерева</span></div>
+                <button class="trace-toggle" type="button" id="expandTrace">Развернуть все узлы</button>
+                <button class="trace-toggle trace-toggle-muted" type="button" id="collapseTrace">Свернуть все</button>
+            </div>
+        </div>
+
+        {{ trace_json|json_script:"simplex-trace-json" }}
+        <div id="simplexTraceNodes">
+        {% for node in result.trace %}
+            <details class="branch-node" data-node-number="{{ node.number }}" {% if forloop.first %}open{% endif %}>
+                <summary class="branch-summary">
+                    <span class="node-number">{{ node.number|stringformat:"02d" }}</span>
+                    <span class="node-summary-copy"><strong>{{ node.title }}</strong><small>{{ node.path_text }}</small></span>
+                    <span class="node-status node-status-{{ node.outcome_kind }}">{% if node.outcome_kind == 'good' %}Целый план{% elif node.outcome_kind == 'branch' %}Ветвление{% elif node.outcome_kind == 'warning' %}Отсечение по оценке{% elif node.outcome_kind == 'bad' %}Недопустимо{% else %}Проверка завершена{% endif %}</span>
+                </summary>
+                <div class="branch-content trace-lazy-content"><div class="trace-loading-placeholder">Подробный протокол будет построен при открытии узла…</div></div>
+            </details>
+        {% endfor %}
+        </div>
+
+        {% if result.best %}
+        <div class="final-conclusion">
+            <div class="final-check">✓</div>
+            <div><span class="model-label">Окончательный вывод</span><h3>Оптимальный бинарный план найден</h3><p>F<sub>max</sub> = <strong>{{ result.best.profit|floatformat:2 }}</strong>; план: <strong>({% for x in result.best.x %}{{ x }}{% if not forloop.last %}, {% endif %}{% endfor %})</strong>. Перебор ветвей завершён, дальнейшее улучшение с учётом выбранных ограничений невозможно.</p></div>
+        </div>
+        {% endif %}
+    </section>
+
+    {% else %}
+    <section class="genetic-dashboard" aria-labelledby="ga-results-title">
+        <div class="dashboard-title-row">
+            <div><span class="section-kicker">03 · ЭВОЛЮЦИОННЫЙ ПРОЦЕСС</span><h2 id="ga-results-title">Результаты генетического алгоритма</h2><p>Изменение популяции и маршрут строгих улучшений показаны в общей кубической сетке из 64 бинарных решений.</p></div>
+            <div class="run-stamp"><span class="run-stamp-dot"></span> Расчёт завершён <small>{{ result.generations_count }} поколений</small></div>
+        </div>
+        {% if result.best %}
+        <div class="ga-kpi-grid">
+            <div class="ga-kpi ga-kpi-primary"><span>Лучшая прибыль</span><strong>{{ result.best.profit|floatformat:2 }}</strong><small>целевая функция F</small></div>
+            <div class="ga-kpi"><span>Выбранные приложения</span><strong>{{ result.best.products|join:', ' }}</strong><small>{{ result.best.products|length }} из {{ state.products|length }} проектов</small></div>
+            <div class="ga-kpi"><span>Допустимые особи в последнем поколении</span><strong>{{ result.feasible_count }} / {{ result.population_size }}</strong><small>контроль ограничений</small></div>
+            <div class="ga-kpi"><span>Обработано хромосом</span><strong>{{ result.checked }}</strong><small>оценки за весь запуск</small></div>
+        </div>
+        {% endif %}
+
+        <section class="workspace-panel cube-visualization-panel">
+            <div class="workspace-heading cube-heading">
+                <div class="step-marker">A/B</div>
+                <div class="workspace-heading-copy">
+                    <h2>Трёхмерное пространство решений 4 × 4 × 4</h2>
+                    <p>Шесть бинарных генов объединены попарно. Каждая из 64 хромосом занимает уникальную точку кубической сетки.</p>
+                </div>
+                <span class="section-meta">3D · 64 комбинации</span>
+            </div>
+
+            <div class="cube-formula-grid">
+                <div class="cube-formula"><strong>X</strong><span>= 2x₁ + x₂</span><small>00 → 0 · 01 → 1 · 10 → 2 · 11 → 3</small></div>
+                <div class="cube-formula"><strong>Y</strong><span>= 2x₃ + x₄</span><small>00 → 0 · 01 → 1 · 10 → 2 · 11 → 3</small></div>
+                <div class="cube-formula"><strong>Z</strong><span>= 2x₅ + x₆</span><small>00 → 0 · 01 → 1 · 10 → 2 · 11 → 3</small></div>
+            </div>
+
+            <div class="cube-mode-tabs" role="tablist" aria-label="Режим трёхмерной визуализации">
+                <button type="button" class="cube-mode-tab is-active" data-ga-mode="population" role="tab" aria-selected="true" aria-controls="ga-population-mode">
+                    <span class="cube-tab-index">А</span><span><strong>Состояние популяции</strong><small>Все 64 точки для любого поколения</small></span>
+                </button>
+                <button type="button" class="cube-mode-tab" data-ga-mode="improvements" role="tab" aria-selected="false" aria-controls="ga-improvements-mode">
+                    <span class="cube-tab-index">Б</span><span><strong>Траектория улучшений</strong><small>Только строгие улучшения, соединённые линией</small></span>
+                </button>
+            </div>
+
+            <section id="ga-population-mode" class="cube-mode-panel" data-ga-panel="population" role="tabpanel">
+                <div class="cube-panel-heading">
+                    <div><span class="small-overline">РЕЖИМ А · СОСТОЯНИЕ ВЫБРАННОГО ПОКОЛЕНИЯ</span><h3>Как распределена популяция в пространстве решений</h3><p>Все узлы куба остаются на месте. Цвет показывает, какие хромосомы присутствуют в популяции выбранного поколения.</p></div>
+                    <div class="cube-generation-readout"><span>Текущий просмотр</span><strong id="populationGenerationLabel">Поколение {{ result.generations_count }}</strong></div>
+                </div>
+                <div class="cube-legend">
+                    <span><i class="cube-legend-dot cube-legend-absent"></i> Нет в популяции</span>
+                    <span><i class="cube-legend-dot cube-legend-present"></i> Есть в популяции</span>
+                    <span><i class="cube-legend-dot cube-legend-best"></i> Лучшая особь поколения</span>
+                    <small>Размер маркера отражает число повторений хромосомы.</small>
+                </div>
+                <div id="population3dChart" class="ga3d-plot" role="img" aria-label="Трёхмерная кубическая сетка из 64 точек. Координаты X, Y и Z вычисляются из пар бинарных переменных."></div>
+                <div class="cube-generation-slider">
+                    <div class="trajectory-slider-topline"><label for="populationGenerationSlider">Выберите поколение</label><output id="populationGenerationCount" for="populationGenerationSlider">{{ result.generations_count }} / {{ result.generations_count }}</output></div>
+                    <input id="populationGenerationSlider" class="trajectory-slider" type="range" min="0" max="{{ result.generations_count }}" step="1" value="{{ result.generations_count }}">
+                    <div class="trajectory-slider-bottomline"><span>Начальная популяция</span><span id="populationStateCaption">Состояние последнего поколения</span><span>Последнее поколение</span></div>
+                </div>
+            </section>
+
+            <section id="ga-improvements-mode" class="cube-mode-panel" data-ga-panel="improvements" role="tabpanel" hidden>
+                <div class="cube-panel-heading">
+                    <div><span class="small-overline">РЕЖИМ Б · СТРОГИЕ УЛУЧШЕНИЯ</span><h3>Траектория движения лучшего решения</h3><p>Отображаются только поколения, в которых прибыль лучшей особи строго превысила значение предыдущей сохранённой точки.</p></div>
+                    <div class="cube-generation-readout"><span>Сохранено улучшений</span><strong id="improvementCount">{{ result.improvement_points|length }} точек</strong></div>
+                </div>
+                <div class="cube-legend"><span><i class="cube-legend-line"></i> Последовательность строгих улучшений</span><small>Перемещайте ползунок, чтобы постепенно открывать новые точки траектории.</small></div>
+                <div id="improvement3dChart" class="ga3d-plot" role="img" aria-label="Трёхмерная траектория строгих улучшений генетического алгоритма в кубе 4 на 4 на 4."></div>
+                <div class="cube-generation-slider">
+                    <div class="trajectory-slider-topline"><label for="improvementSlider">Показывать улучшения по ходу эволюции</label><output id="improvementStepCount" for="improvementSlider">1 / {{ result.improvement_points|length }}</output></div>
+                    <input id="improvementSlider" class="trajectory-slider" type="range" min="1" max="{{ result.improvement_points|length|default:1 }}" step="1" value="1" {% if result.improvement_points|length <= 1 %}disabled{% endif %}>
+                    <div class="trajectory-slider-bottomline"><span>Первое улучшение</span><span id="trajectoryPointCaption">Показана первая сохранённая точка</span><button type="button" id="showAllImprovements" class="trace-toggle">Показать все улучшения</button></div>
+                </div>
+            </section>
+            <p class="cube-chart-note"><strong>Интерактивность:</strong> вращайте модель мышью, приближайте колёсиком, перемещайте область графика и наводите курсор на точки. При наведении отображаются поколение, прибыль, координаты X/Y/Z, бинарная хромосома и проверка ограничений.</p>
+        </section>
+
+        <section class="workspace-panel generation-panel">
+            <div class="workspace-heading generation-heading">
+                <div class="step-marker">B</div><div class="workspace-heading-copy"><h2>Таблица поколений</h2><p>Нажмите на строку, чтобы посмотреть хромосому лучшего найденного решения на выбранном поколении.</p></div>
+                <span class="section-meta">{{ result.history|length }} записей</span>
+            </div>
+            <div class="generation-table-wrap">
+                <table class="generation-table" id="generationTable">
+                    <thead><tr><th>Поколение</th><th>Лучшая прибыль</th><th>Средняя прибыль<small>допустимые особи</small></th><th>Выбранные проекты</th><th>Контроль ограничений</th></tr></thead>
+                    <tbody>
+                    {% for row in result.history %}
+                    <tr class="generation-row {% if forloop.last %}is-selected{% endif %}" data-generation="{{ row.generation }}" data-x="{% for bit in row.best_x %}{{ bit }}{% endfor %}" data-projects="{{ row.best_products|join:', ' }}" tabindex="0" role="button" aria-label="Поколение {{ row.generation }}">
+                        <td><span class="generation-index">{{ row.generation|stringformat:"02d" }}</span></td>
+                        <td class="profit-cell">{{ row.best_profit|floatformat:2 }}</td>
+                        <td>{{ row.average_profit|floatformat:2 }}</td>
+                        <td>{% if row.best_products %}<div class="project-pills">{% for item in row.best_products %}<span>{{ item }}</span>{% endfor %}</div>{% else %}<span class="muted">Ничего не выбрано</span>{% endif %}</td>
+                        <td><span class="status good">Допустимый план</span><small class="feasible-rate">В популяции: {{ row.feasible_percent|floatformat:1 }}% ({{ row.feasible_count }}/{{ row.population_size }})</small></td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="generation-table-footer"><span class="selection-marker"></span><span>Текущий просмотр: <strong id="selectedGenerationLabel">поколение {{ result.generations_count }}</strong></span><span class="muted">Средняя прибыль вычисляется по допустимым особям поколения.</span></div>
+        </section>
+
+        <section class="workspace-panel chromosome-panel-main">
+            <div class="workspace-heading"><div class="step-marker">C</div><div class="workspace-heading-copy"><h2>Визуализация хромосомы</h2><p>Каждый ген соответствует отдельному приложению: 0 — не выбрано, 1 — выбрано.</p></div><span class="section-meta">6 генов · бинарное кодирование</span></div>
+            <div class="chromosome-selection-layout">
+                <div class="current-chromosome-card">
+                    <div class="chromosome-card-heading"><div><span class="small-overline">ЛУЧШИЙ ПЛАН ВЫБРАННОГО ПОКОЛЕНИЯ</span><h3 id="selectedProjectsTitle">{% if result.best.products %}{{ result.best.products|join:', ' }}{% else %}Пустой план{% endif %}</h3></div><span class="gene-code-tag">BINARY / 6 BIT</span></div>
+                    <div id="selectedChromosome" class="chromosome-grid" data-x="{% for bit in result.best.x %}{{ bit }}{% endfor %}">
+                        {% for bit in result.best.x %}<div class="gene-cell {% if bit %}gene-one{% else %}gene-zero{% endif %}"><span class="gene-name">x{{ forloop.counter }}</span><strong class="gene-bit">{{ bit }}</strong><small class="gene-project">П{{ forloop.counter }}</small></div>{% endfor %}
+                    </div>
+                    <div class="gene-legend"><span><i class="legend-bit legend-bit-one">1</i> приложение включено</span><span><i class="legend-bit legend-bit-zero">0</i> приложение исключено</span></div>
+                </div>
+                <div class="chromosome-explain-card"><span class="small-overline">КАК ЧИТАТЬ ХРОМОСОМУ</span><div class="explain-line"><span class="explain-number">01</span><p>Позиция гена совпадает с номером приложения: x₁ — П1, x₂ — П2 и так далее.</p></div><div class="explain-line"><span class="explain-number">02</span><p>Оценка каждой особи включает прибыль и проверку всех выбранных ограничений.</p></div><div class="explain-line"><span class="explain-number">03</span><p>Элитные особи копируются в следующее поколение без изменения битов.</p></div><div class="selected-generation-note" id="selectedGenerationProjects">Лучший план показан для последнего поколения.</div></div>
+            </div>
+        </section>
+
+        <section class="workspace-panel operators-panel">
+            <div class="workspace-heading"><div class="step-marker">D</div><div class="workspace-heading-copy"><h2>Скрещивание и мутация</h2><p>Показано, как одноточечное скрещивание комбинирует родительские гены, а мутация меняет отдельные биты.</p></div></div>
+            <div class="operators-grid">
+                <article class="operator-card">
+                    <div class="operator-card-heading"><span class="operator-icon crossover-icon">×</span><div><h3>Одноточечное скрещивание</h3><p>{% if result.crossover_demo.actual %}Пример из поколения {{ result.crossover_demo.generation }}{% else %}Учебная иллюстрация: скрещивание не выпало в этой выборке{% endif %}</p></div></div>
+                    <div class="operator-legend"><span><i class="origin-a"></i> сегмент родителя A</span><span><i class="origin-b"></i> сегмент родителя B</span></div>
+                    <div class="operator-chromosome-row"><span class="operator-row-label">Родитель A</span><div class="operator-genes">{% for bit in result.crossover_demo.parent_a %}<span class="operator-gene {% if forloop.counter <= result.crossover_demo.split %}origin-a-gene{% else %}origin-b-gene{% endif %}">{{ bit }}</span>{% endfor %}</div></div>
+                    <div class="operator-chromosome-row"><span class="operator-row-label">Родитель B</span><div class="operator-genes">{% for bit in result.crossover_demo.parent_b %}<span class="operator-gene {% if forloop.counter <= result.crossover_demo.split %}origin-b-gene{% else %}origin-a-gene{% endif %}">{{ bit }}</span>{% endfor %}</div></div>
+                    <div class="crossover-cut-note"><span class="cut-line"></span> Точка разреза после гена {{ result.crossover_demo.split }}</div>
+                    <div class="operator-chromosome-row"><span class="operator-row-label">Потомок 1</span><div class="operator-genes child-genes">{% for bit in result.crossover_demo.child_a %}<span class="operator-gene {% if forloop.counter <= result.crossover_demo.split %}origin-a-gene{% else %}origin-b-gene{% endif %}">{{ bit }}</span>{% endfor %}</div></div>
+                    <div class="operator-chromosome-row"><span class="operator-row-label">Потомок 2</span><div class="operator-genes child-genes">{% for bit in result.crossover_demo.child_b %}<span class="operator-gene {% if forloop.counter <= result.crossover_demo.split %}origin-b-gene{% else %}origin-a-gene{% endif %}">{{ bit }}</span>{% endfor %}</div></div>
+                </article>
+
+                <article class="operator-card mutation-card">
+                    <div class="operator-card-heading"><span class="operator-icon mutation-icon">↯</span><div><h3>Мутация</h3><p>{% if result.mutation_demo.actual %}Инверсия битов в поколении {{ result.mutation_demo.generation }}{% else %}Учебная иллюстрация: мутация не произошла в этом запуске{% endif %}</p></div></div>
+                    <p class="mutation-intro">Вероятность мутации настраивается в параметрах. Выбранный ген инвертируется: 0 → 1 или 1 → 0.</p>
+                    <div class="mutation-state-label"><span>До мутации</span><span class="mutation-arrow">↓</span><span>После мутации</span></div>
+                    <div class="mutation-genes-row"><span class="operator-row-label">Хромосома</span><div class="operator-genes">{% for bit in result.mutation_demo.before %}<span class="operator-gene {% if forloop.counter in result.mutation_demo.flipped_indices %}mutated-gene-old{% endif %}">{{ bit }}</span>{% endfor %}</div></div>
+                    <div class="mutation-genes-row"><span class="operator-row-label">Результат</span><div class="operator-genes">{% for bit in result.mutation_demo.after %}<span class="operator-gene {% if forloop.counter in result.mutation_demo.flipped_indices %}mutated-gene-new{% endif %}">{{ bit }}</span>{% endfor %}</div></div>
+                    <div class="mutation-result-note"><span>⚡</span><div><strong>Изменённые гены: {% for index in result.mutation_demo.flipped_indices %}x{{ index }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong><p>Мутация сохраняет бинарный формат и создаёт новые варианты решений для поиска.</p></div></div>
+                </article>
+            </div>
+        </section>
+
+        <section class="ga-method-notes">
+            <div class="method-notes-icon">i</div><div><strong>Как контролируются ограничения</strong><p>Отбор использует приоритет допустимости: любая особь, выполняющая все выбранные ограничения, предпочтительнее недопустимой. Среди недопустимых особей сравнивается нормированная величина нарушения; среди допустимых — прибыль. Элитизм переносит лучших особей без изменений. Генетический алгоритм приближённый и не гарантирует глобальный оптимум.</p><div class="selected-constraints-summary"><strong>Применённые условия:</strong> {% if selected_constraint_labels %}{{ selected_constraint_labels|join:'; ' }}{% else %}дополнительные ограничения не выбраны{% endif %}</div></div>
+        </section>
+    </section>
+    {% endif %}
+    {% else %}
+    <section class="empty-workspace">
+        <div class="empty-workspace-illustration">{% if method == 'exact' %}<span>Σ</span><i>↳</i>{% else %}<span>0</span><span>1</span><i>×</i>{% endif %}</div>
+        <div class="empty-workspace-copy"><span class="section-kicker">ГОТОВО К ЗАПУСКУ</span><h2>{% if method == 'exact' %}Построение точного решения{% else %}Запустите эволюцию популяции{% endif %}</h2><p>{% if method == 'exact' %}Заполните или оставьте исходные данные, выберите сочетание ограничений и нажмите «Решить задачу». Ниже появится полный пошаговый протокол симплекс-метода и ветвления.{% else %}После запуска появится куб 4×4×4 со всеми 64 решениями. Можно будет просмотреть состояние популяции для любого поколения, а также пошаговую траекторию строгих улучшений.{% endif %}</p><div class="empty-workflow-steps">{% if method == 'exact' %}<span>01 · Модель</span><span>02 · Симплекс-таблицы</span><span>03 · Ветвление</span>{% else %}<span>01 · Инициализация</span><span>02 · Отбор и элитизм</span><span>03 · Скрещивание и мутация</span>{% endif %}</div></div>
+    </section>
+    {% endif %}
+</main>
+<script src="{% static 'js/workbench.js' %}"></script>
+{% if method == 'exact' and result %}
+<script src="{% static 'js/simplex-trace.js' %}"></script>
+{% endif %}
+{% if method == 'genetic' and result %}
+{{ history_json|json_script:"ga-history-json" }}
+{{ improvement_points_json|json_script:"ga-improvement-points-json" }}
+{{ population_snapshots_json|json_script:"ga-population-snapshots-json" }}
+{{ solution_space_json|json_script:"ga-solution-space-json" }}
+{{ product_names_json|json_script:"ga-product-names-json" }}
+<script src="{% static 'js/plotly.min.js' %}"></script>
+<script src="{% static 'js/genetic.js' %}"></script>
+{% endif %}
+</body>
+</html>

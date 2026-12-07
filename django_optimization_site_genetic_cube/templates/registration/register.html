@@ -1,0 +1,19 @@
+{% load static %}
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Регистрация — ОПР</title><link rel="stylesheet" href="{% static 'css/style.css' %}"></head>
+<body class="auth-page">
+<main class="auth-layout">
+    <section class="auth-brand-panel"><a class="auth-brand" href="{% url 'login' %}"><span class="brand-symbol">О</span><span><small>РАБОЧАЯ СИСТЕМА</small><strong>Планирование разработки</strong></span></a><div class="auth-hero-copy"><span class="section-kicker">ЛИЧНОЕ РАБОЧЕЕ ПРОСТРАНСТВО</span><h1>Все ваши расчёты<br>в одном месте.</h1><p>Создайте учётную запись, чтобы сохранять задачи, возвращаться к ним позже и не смешивать свои данные с расчётами других сотрудников.</p><div class="auth-feature-row"><span>Персональный список</span><span>Автосохранение</span></div></div><div class="auth-brand-foot">Регистрация открыта для сотрудников</div></section>
+    <section class="auth-form-panel"><div class="auth-form-card">
+        <span class="section-kicker">НОВАЯ УЧЁТНАЯ ЗАПИСЬ</span><h2>Регистрация</h2><p class="auth-form-intro">Придумайте имя пользователя и пароль. Электронная почта не требуется.</p>
+        <form method="post" class="auth-form">{% csrf_token %}
+            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <label class="auth-field"><span>Имя пользователя</span>{{ form.username }}{% if form.username.errors %}<small class="field-error">{{ form.username.errors|striptags }}</small>{% endif %}</label>
+            <label class="auth-field"><span>Пароль</span>{{ form.password1 }}{% if form.password1.errors %}<small class="field-error">{{ form.password1.errors|striptags }}</small>{% endif %}<small class="field-help">Используйте не менее 8 символов. Не выбирайте слишком простой пароль.</small></label>
+            <label class="auth-field"><span>Повторите пароль</span>{{ form.password2 }}{% if form.password2.errors %}<small class="field-error">{{ form.password2.errors|striptags }}</small>{% endif %}</label>
+            <button class="auth-submit" type="submit">Создать учётную запись <span>→</span></button>
+        </form>
+        <div class="auth-switch">Уже зарегистрированы? <a href="{% url 'login' %}">Войти</a></div>
+    </div></section>
+</main>
+</body></html>
